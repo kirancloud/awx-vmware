@@ -1,0 +1,13 @@
+---
+- name: Test vCenter connection
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Get vCenter info
+      community.vmware.vmware_about_info:
+        validate_certs: false
+      register: about
+
+    - name: Show version
+      ansible.builtin.debug:
+        msg: "Connected to {{ about.about_info.full_name }}"
