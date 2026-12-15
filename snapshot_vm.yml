@@ -1,0 +1,19 @@
+---
+- name: Manage VM snapshots
+  hosts: localhost
+  gather_facts: false
+  vars:
+    datacenter: Datacenter-01
+    vm_folder: /Datacenter-01/vm
+  tasks:
+    - name: Snapshot operation
+      community.vmware.vmware_guest_snapshot:
+        validate_certs: false
+        datacenter: "{{ datacenter }}"
+        folder: "{{ vm_folder }}"
+        name: "{{ vm_name }}"
+        state: "{{ snapshot_state }}"
+        snapshot_name: "{{ snapshot_name | default(omit) }}"
+        description: "Created by AWX"
+        quiesce: false
+        memory_dump: false
