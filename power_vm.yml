@@ -1,0 +1,15 @@
+---
+- name: VM power operations
+  hosts: localhost
+  gather_facts: false
+  vars:
+    datacenter: Datacenter-01
+    vm_folder: /Datacenter-01/vm
+  tasks:
+    - name: Change power state
+      community.vmware.vmware_guest_powerstate:
+        validate_certs: false
+        datacenter: "{{ datacenter }}"
+        folder: "{{ vm_folder }}"
+        name: "{{ vm_name }}"
+        state: "{{ power_state }}"
