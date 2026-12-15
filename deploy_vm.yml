@@ -1,0 +1,45 @@
+---
+- name: Deploy VM from template
+  hosts: localhost
+  gather_facts: false
+  vars:
+    datacenter: Datacenter-01
+    cluster: Cluster-01
+    vm_folder: /Datacenter-01/vm
+    cpu: 2
+    memory_mb: 4096
+    ip_address: ""
+    domain: kcloud.local
+  tasks:
+    - name: Build network definition
+      ansible.builtin.set_fact:
+        vm_network: >-
+          {{ {'name': network} | combine(
+               {'type': 'static', 'ip': ip_address, 'netmask': netmask, 'gateway': gateway}
+               if ip_address | length > 0 else {'type': 'dhcp'}) }}
+
+    - name: Clone VM from template
+      community.vmware.vmware_guest:
+        validate_certs: false
+        datacenter: "{{ datacenter }}"
+        cluster: "{{ cluster }}"
+        folder: "{{ vm_folder }}"
+        name: "{{ vm_name }}"
+        template: "{{ template_name }}"
+        datastore: "{{ datastore }}"
+        state: poweredon
+        hardware:
+          num_cpus: "{{ cpu | int }}"
+          memory_mb: "{{ memory_mb | int }}"
+        networks:
+          - "{{ vm_network }}"
+        customization:
+          hostname: "{{ vm_name }}"
+          domain: "{{ domain }}"
+        wait_for_ip_address: true
+        wait_for_ip_address_timeout: 600
+      register: deploy
+
+    - name: Show result
+      ansible.builtin.debug:
+        msg: "{{ vm_name }} deployed, IP {{ deploy.instance.ipv4 | default('n/a') }}"
