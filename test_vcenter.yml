@@ -10,4 +10,4 @@
 
     - name: Show version
       ansible.builtin.debug:
-        msg: "Connected to {{ about.about_info.full_name }}"
+        msg: "Connected to {{ about.about_info.product_full_name | default(about.about_info) }}"
