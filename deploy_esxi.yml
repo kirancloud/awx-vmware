@@ -49,15 +49,19 @@
             iso_path: "{{ iso_path }}"
         wait_for_ip_address: false
 
-    - name: Wait until the VM reports an IP address
-      community.vmware.vmware_guest_info:
-        datacenter: "{{ datacenter }}"
-        folder: "{{ vm_folder }}"
-        name: "{{ vm_name }}"
-      register: vm_info
-      until: (vm_info.instance.ipv4 | default('', true) | string | length) > 0
+      - name: Wait until the installed ESXi accepts the root login
+      community.vmware.vmware_host_facts:
+        hostname: "{{ vm_info.instance.ipv4 }}"
+        username: root
+        password: "{{ esxi_root_password }}"
+        validate_certs: false
+        esxi_hostname: "{{ vm_info.instance.ipv4 }}"
+        properties: ["ansible_hostname"]
+      register: esxi_login
+      until: esxi_login is succeeded
       retries: 120
-      delay: 20
+      delay: 30
+      delegate_to: localhost
 
     - name: Wait for the ESXi management interface (HTTPS)
       ansible.builtin.wait_for:
