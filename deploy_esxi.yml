@@ -55,7 +55,7 @@
         folder: "{{ vm_folder }}"
         name: "{{ vm_name }}"
       register: vm_info
-      until: vm_info.instance.ipv4 is defined and vm_info.instance.ipv4 | length > 0
+      until: (vm_info.instance.ipv4 | default('', true) | string | length) > 0
       retries: 120
       delay: 20
 
