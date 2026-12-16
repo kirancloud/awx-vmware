@@ -27,7 +27,7 @@
         cluster: "{{ cluster }}"
         folder: "{{ vm_folder }}"
         name: "{{ vm_name }}"
-        guest_id: vmkernel8            # use vmkernel9 if your vCenter accepts it
+        guest_id: vmkernel8Guest            # use vmkernel9 if your vCenter accepts it
         state: poweredon
         hardware:
           num_cpus: 4
