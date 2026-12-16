@@ -9,8 +9,20 @@
     cpu: 2
     memory_mb: 4096
     ip_address: ""
+    netmask: ""
+    gateway: ""
     domain: kcloud.local
+    nested_virt: false
   tasks:
+    - name: Check required variables
+      ansible.builtin.assert:
+        that:
+          - vm_name is defined and vm_name | length > 0
+          - template_name is defined and template_name | length > 0
+          - datastore is defined and datastore | length > 0
+          - network is defined and network | length > 0
+        fail_msg: "Missing survey answer. Required: vm_name, template_name, datastore, network"
+
     - name: Build network definition
       ansible.builtin.set_fact:
         vm_network: >-
@@ -31,6 +43,7 @@
         hardware:
           num_cpus: "{{ cpu | int }}"
           memory_mb: "{{ memory_mb | int }}"
+          nested_virt: "{{ nested_virt | bool }}"
         networks:
           - "{{ vm_network }}"
         customization:
