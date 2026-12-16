@@ -11,7 +11,6 @@
     vm_name: esxi-nested01
     iso_path: "[Host-01-NVME-01-WD] iso/esxi-ks.iso"
     vm_folder: "/Datacenter-01/vm"
-    install_timeout: 2400        # seconds to wait for ESXi to come up
 
   module_defaults:
     group/community.vmware.vmware:
@@ -27,7 +26,7 @@
         cluster: "{{ cluster }}"
         folder: "{{ vm_folder }}"
         name: "{{ vm_name }}"
-        guest_id: vmkernel8Guest            # use vmkernel9 if your vCenter accepts it
+        guest_id: vmkernel8Guest
         state: poweredon
         hardware:
           num_cpus: 4
@@ -49,37 +48,19 @@
             iso_path: "{{ iso_path }}"
         wait_for_ip_address: false
 
-      - name: Wait until the installed ESXi accepts the root login
-      community.vmware.vmware_host_facts:
-        hostname: "{{ vm_info.instance.ipv4 }}"
-        username: root
-        password: "{{ esxi_root_password }}"
-        validate_certs: false
-        esxi_hostname: "{{ vm_info.instance.ipv4 }}"
-        properties: ["ansible_hostname"]
-      register: esxi_login
-      until: esxi_login is succeeded
-      retries: 120
-      delay: 30
-      delegate_to: localhost
+    - name: Give the installer time to run before checking
+      ansible.builtin.pause:
+        minutes: 6
 
-    - name: Wait for the ESXi management interface (HTTPS)
-      ansible.builtin.wait_for:
-        host: "{{ vm_info.instance.ipv4 }}"
-        port: 443
-        delay: 60
-        timeout: "{{ install_timeout }}"
-
-    - name: Disconnect the install ISO
-      community.vmware.vmware_guest:
+    - name: Wait until the VM reports an IP address
+      community.vmware.vmware_guest_info:
         datacenter: "{{ datacenter }}"
         folder: "{{ vm_folder }}"
         name: "{{ vm_name }}"
-        cdrom:
-          - controller_number: 0
-            unit_number: 0
-            type: none
+      register: vm_info
+      until: (vm_info.instance.ipv4 | default('', true) | string | length) > 0
+      retries: 60
+      delay: 20
 
-    - name: Show result
-      ansible.builtin.debug:
-        msg: "{{ vm_name }} is up at https://{{ vm_info.instance.ipv4 | default('unknown') }}"
+    - name: Wait until the installed ESXi accepts the root login
+      community.vmware.vmware_host_facts:
