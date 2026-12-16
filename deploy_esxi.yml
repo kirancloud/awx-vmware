@@ -1,0 +1,81 @@
+---
+- name: Deploy nested ESXi (unattended) on vCenter
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    datacenter: Datacenter-01
+    cluster: Cluster-01
+    datastore: Host-01-NVME-01-WD
+    network: vLAN5-MGMT
+    vm_name: esxi-nested01
+    iso_path: "[Host-01-NVME-01-WD] iso/esxi-ks.iso"
+    vm_folder: "/Datacenter-01/vm"
+    install_timeout: 2400        # seconds to wait for ESXi to come up
+
+  module_defaults:
+    group/community.vmware.vmware:
+      hostname: "{{ lookup('env', 'VMWARE_HOST') }}"
+      username: "{{ lookup('env', 'VMWARE_USER') }}"
+      password: "{{ lookup('env', 'VMWARE_PASSWORD') }}"
+      validate_certs: false
+
+  tasks:
+    - name: Create and power on the ESXi VM with the kickstart ISO
+      community.vmware.vmware_guest:
+        datacenter: "{{ datacenter }}"
+        cluster: "{{ cluster }}"
+        folder: "{{ vm_folder }}"
+        name: "{{ vm_name }}"
+        guest_id: vmkernel8            # use vmkernel9 if your vCenter accepts it
+        state: poweredon
+        hardware:
+          num_cpus: 4
+          memory_mb: 16384
+          nested_virt: true
+          scsi: pvscsi
+          boot_firmware: efi
+        disk:
+          - size_gb: 60
+            type: thin
+            datastore: "{{ datastore }}"
+        networks:
+          - name: "{{ network }}"
+            device_type: vmxnet3
+        cdrom:
+          - controller_number: 0
+            unit_number: 0
+            type: iso
+            iso_path: "{{ iso_path }}"
+        wait_for_ip_address: false
+
+    - name: Wait until the VM reports an IP address
+      community.vmware.vmware_guest_info:
+        datacenter: "{{ datacenter }}"
+        folder: "{{ vm_folder }}"
+        name: "{{ vm_name }}"
+      register: vm_info
+      until: vm_info.instance.ipv4 is defined and vm_info.instance.ipv4 | length > 0
+      retries: 120
+      delay: 20
+
+    - name: Wait for the ESXi management interface (HTTPS)
+      ansible.builtin.wait_for:
+        host: "{{ vm_info.instance.ipv4 }}"
+        port: 443
+        delay: 60
+        timeout: "{{ install_timeout }}"
+
+    - name: Disconnect the install ISO
+      community.vmware.vmware_guest:
+        datacenter: "{{ datacenter }}"
+        folder: "{{ vm_folder }}"
+        name: "{{ vm_name }}"
+        cdrom:
+          - controller_number: 0
+            unit_number: 0
+            type: none
+
+    - name: Show result
+      ansible.builtin.debug:
+        msg: "{{ vm_name }} is up at https://{{ vm_info.instance.ipv4 }}"
