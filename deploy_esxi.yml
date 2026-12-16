@@ -78,4 +78,4 @@
 
     - name: Show result
       ansible.builtin.debug:
-        msg: "{{ vm_name }} is up at https://{{ vm_info.instance.ipv4 }}"
+        msg: "{{ vm_name }} is up at https://{{ vm_info.instance.ipv4 | default('unknown') }}"
