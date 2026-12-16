@@ -64,3 +64,26 @@
 
     - name: Wait until the installed ESXi accepts the root login
       community.vmware.vmware_host_facts:
+        hostname: "{{ vm_info.instance.ipv4 }}"
+        username: root
+        password: "{{ esxi_root_password }}"
+        validate_certs: false
+        properties: ["ansible_hostname"]
+      register: esxi_login
+      until: esxi_login is succeeded
+      retries: 120
+      delay: 30
+
+    - name: Disconnect the install ISO
+      community.vmware.vmware_guest:
+        datacenter: "{{ datacenter }}"
+        folder: "{{ vm_folder }}"
+        name: "{{ vm_name }}"
+        cdrom:
+          - controller_number: 0
+            unit_number: 0
+            type: none
+
+    - name: Show result
+      ansible.builtin.debug:
+        msg: "{{ vm_name }} is up at https://{{ vm_info.instance.ipv4 | default('unknown') }}"
