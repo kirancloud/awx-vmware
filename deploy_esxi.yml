@@ -33,7 +33,7 @@
           num_cpus: 4
           memory_mb: 16384
           nested_virt: true
-          scsi: pvscsi
+          scsi: paravirtual
           boot_firmware: efi
         disk:
           - size_gb: 60
