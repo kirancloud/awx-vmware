@@ -1,0 +1,71 @@
+---
+- name: Unattended Ubuntu 24.04 install via ISO
+  hosts: localhost
+  gather_facts: false
+  vars:
+    vm_name: ubuntu-auto01
+    iso_path: "[Host-01-NVME-01-WD] iso/ubuntu-24.04-autoinstall.iso"
+  module_defaults:
+    group/community.vmware.vmware:
+      hostname: "{{ lookup('env','VMWARE_HOST') }}"
+      username: "{{ lookup('env','VMWARE_USER') }}"
+      password: "{{ lookup('env','VMWARE_PASSWORD') }}"
+      validate_certs: false
+  tasks:
+    - name: Create VM and boot from autoinstall ISO
+      community.vmware.vmware_guest:
+        datacenter: Datacenter-01
+        cluster: Cluster-01
+        folder: /Datacenter-01/vm
+        name: "{{ vm_name }}"
+        guest_id: ubuntu64Guest
+        datastore: Host-01-NVME-01-WD
+        state: poweredon
+        hardware:
+          memory_mb: 4096
+          num_cpus: 2
+          boot_firmware: efi
+          secure_boot: false
+        disk:
+          - size_gb: 40
+            type: thin
+            datastore: Host-01-NVME-01-WD
+        networks:
+          - name: vLAN5-MGMT
+            device_type: vmxnet3
+        cdrom:
+          - controller_number: 0
+            unit_number: 0
+            state: present
+            type: iso
+            iso_path: "{{ iso_path }}"
+
+    - name: Wait for installer to finish (VM powers itself off)
+      community.vmware.vmware_guest_info:
+        datacenter: Datacenter-01
+        name: "{{ vm_name }}"
+      register: info
+      until: info.instance.hw_power_status == 'poweredOff'
+      retries: 60
+      delay: 30
+
+    - name: Detach ISO
+      community.vmware.vmware_guest:
+        datacenter: Datacenter-01
+        name: "{{ vm_name }}"
+        cdrom:
+          - controller_number: 0
+            unit_number: 0
+            state: absent
+
+    - name: Power on installed VM and wait for IP
+      community.vmware.vmware_guest:
+        datacenter: Datacenter-01
+        name: "{{ vm_name }}"
+        state: poweredon
+        wait_for_ip_address: true
+        wait_for_ip_address_timeout: 600
+      register: vm
+
+    - debug:
+        msg: "{{ vm_name }} is up at {{ vm.instance.ipv4 }}"
